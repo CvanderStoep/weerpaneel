@@ -1,0 +1,29 @@
+name: weerpaneel
+# Weerpaneel voor de iPad op http://<pi>:8770. Leest alleen uit InfluxDB (ha_network) en haalt de verwachting
+# op bij Open-Meteo. Geen volumes. Secrets staan in .env (gemaakt door deploy.sh).
+
+services:
+  weerpaneel:
+    build: .
+    container_name: weerpaneel
+    restart: always
+    env_file: .env
+    environment:
+      TZ: Europe/Amsterdam
+      INFLUXDB_URL: http://influxdb:8086
+      BIND: 0.0.0.0
+      PORT: "8770"
+    ports:
+      - "8770:8770"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - ha_network
+
+networks:
+  ha_network:
+    external: true
+    name: ha_network

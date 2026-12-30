@@ -1,0 +1,27 @@
+# Weerpaneel
+
+Weerpaneel voor een liggende iPad. Leest alleen; schrijft niets naar InfluxDB of Home Assistant.
+
+| Gegevens | Bron |
+|---|---|
+| Binnentemperatuur per verdieping | InfluxDB, Hue-sensoren (meten geen luchtvochtigheid) |
+| Buitentemperatuur, luchtvochtigheid, luchtdruk | InfluxDB, OpenWeatherMap Delfgauw (reserve: Open-Meteo) |
+| Wind (Bft, stoten in km/u), regen | InfluxDB, Buienradar |
+| Verwachting, UV, gevoelstemperatuur, zon op/onder | Open-Meteo (gratis, geen sleutel) |
+| Maanstand, klok | berekend op de iPad |
+
+Pijlen: verandering in het afgelopen uur (luchtdruk: 3 uur).
+
+## Op de Pi
+
+Draait als container `weerpaneel` op http://192.168.68.131:8770. Na een wijziging: `./deploy.sh` (kopieert de
+bestanden en herstart alleen deze container). Stoppen: `docker compose down` in `~/weerpaneel`.
+
+iPad: open het adres in Safari, kies Deel > Zet op beginscherm, en zet Automatisch slot op Nooit.
+
+## Starten op de Mac
+
+    python3 weerpaneel/server.py      # http://localhost:8770
+
+Het InfluxDB-token komt uit `../monitoring/.env` en blijft op de server; de iPad krijgt alleen meetwaarden.
+Meldt de server `No route to host`, sta dan "Lokaal netwerk" toe voor Python (Systeeminstellingen > Privacy en beveiliging).
