@@ -9,23 +9,51 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Weer">
 <style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #e8eae5; }
+/* Overdag: elk deel een eigen lichte tint */
+html { --bg: #f7f8f9; --inkt: #22364a; --zacht: #5c6d7c; --lijn: #ffffff; --zon: #dc9f36; --zonvulling: #f9e2a6; --nat: #3f82b0; --warm: #bd6140; --koel: #3f82b0;
+  --maanlicht: #f5e3b3; --maandonker: #3d5268; --binnen: #f6eadb; --buiten: #dfebf3; --tegel: #e6eee6; --verw: #edf0f4; }
+/* Van zonsondergang tot zonsopkomst: donker */
+html.nacht { --bg: #18232e; --inkt: #e4e9ec; --zacht: #9badb9; --lijn: #3a4b5a; --zon: #e6b653; --zonvulling: #f0d88f; --nat: #72b0d3; --warm: #e39a78; --koel: #72b0d3;
+  --maanlicht: #efe2b5; --maandonker: #2a3a48; --binnen: none; --buiten: none; --tegel: none; --verw: none; }
+/* Wolken kleuren mee met het weer */
+.halfbewolkt { --wolk: #ffffff; }
+.bewolkt, .mist { --wolk: #dbe1e6; }
+.regen, .motregen, .buien { --wolk: #bfd3e2; }
+.sneeuw { --wolk: #e3ebf8; }
+.onweer { --wolk: #b3b9cb; }
+.nacht .halfbewolkt { --wolk: #46586a; }
+.nacht .bewolkt, .nacht .mist { --wolk: #3d4852; }
+.nacht .regen, .nacht .motregen, .nacht .buien { --wolk: #2f4d66; }
+.nacht .sneeuw { --wolk: #566a86; }
+.nacht .onweer { --wolk: #454766; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; -webkit-user-select: none; user-select: none; }
-text { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-weight: 600; fill: #191b1a; }
+text { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-weight: 600; fill: var(--inkt); }
 .lbl { font-size: 17px; letter-spacing: 1px; }
-.sub { font-size: 17px; font-weight: 500; fill: #4b504d; }
+.sub { font-size: 17px; font-weight: 500; fill: var(--zacht); }
 .unit { font-size: 24px; }
-.ln { stroke: #191b1a; stroke-width: 3; fill: none; }
-.thin { stroke: #191b1a; stroke-width: 1.5; fill: none; }
-.on { fill: #191b1a; }
-.off { fill: #191b1a; opacity: .045; }
-.ic { stroke: #191b1a; stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.cl { fill: #e8eae5; }
+.ln { stroke: var(--lijn); stroke-width: 3; fill: none; }
+.thin { stroke: var(--lijn); stroke-width: 1.5; fill: none; }
+.on { fill: var(--inkt); }
+.warm .on, .warm text { fill: var(--warm); }
+.koel .on, .koel text { fill: var(--koel); }
+.ic { stroke: var(--inkt); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.zon { stroke: var(--zon); }
+.zonvol { fill: var(--zonvulling); }
+.nat { stroke: var(--nat); }
+.cl { fill: var(--wolk); }
+.schuin { stroke: var(--inkt); stroke-width: 3; }
+.maanlicht { fill: var(--maanlicht); stroke: var(--maandonker); stroke-width: 3; }
+.maandonker { fill: var(--maandonker); }
 </style>
 </head>
 <body>
 <!-- Eén SVG met vaste maten: schaalt vanzelf mee met elk iPad-formaat -->
 <svg id="paneel" viewBox="0 0 1180 820" xmlns="http://www.w3.org/2000/svg">
+  <path style="fill:var(--binnen)" d="M24 200H590V412H24z"/>
+  <path style="fill:var(--buiten)" d="M590 200H1156V412H590z"/>
+  <rect style="fill:var(--verw)" x="24" y="412" width="1132" height="384" rx="14"/>
+  <path style="fill:var(--tegel)" d="M354 412H1142a14 14 0 0 1 14 14V546H354z"/>
   <path class="ln" d="M24 200H1156M590 200V412"/>
   <rect class="ln" x="24" y="412" width="1132" height="384" rx="14"/>
   <path class="ln" d="M354 412V796M354 546H1156"/>
@@ -40,6 +68,7 @@ var DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag',
 var SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc',
            '7': 'abc', '8': 'abcdefg', '9': 'abcdfg'};
 var data = null, laatsteOk = 0, geprobeerd = false;
+var zonOp = '08:00', zonOnder = '20:00';   /* tot de echte tijden binnen zijn */
 
 function p2(n) { return (n < 10 ? '0' : '') + n; }
 function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -80,9 +109,9 @@ function seg(s, x, y, h, anchor) {
       var top = y + t / 2, mid = y + h / 2, bot = y + h - t / 2, l = x + t / 2, r = x + w - t / 2;
       var parts = {a: hor(top, w), g: hor(mid, w), d: hor(bot, w), f: ver(l, top, mid), b: ver(r, top, mid),
                    e: ver(l, mid, bot), c: ver(r, mid, bot)};
-      var on = '', off = '';
-      for (k in parts) { if ((SEG[c] || '').indexOf(k) >= 0) on += parts[k]; else off += parts[k]; }
-      out += '<path class="off" d="' + off + '"/><path class="on" d="' + on + '"/>';
+      var on = '';
+      for (k in parts) { if ((SEG[c] || '').indexOf(k) >= 0) on += parts[k]; }
+      out += '<path class="on" d="' + on + '"/>';
     }
     x += w + h * 0.12;
   }
@@ -98,6 +127,8 @@ function temp(v, x, y, h, small) {
 }
 function heel(v) { return isNum(v) ? String(Math.round(v)).replace('-0', '0') : '--'; }
 
+function kleur(naam, inhoud) { return '<g class="' + naam + '">' + inhoud + '</g>'; }
+
 function pijl(x, y, change, limit) {
   if (!isNum(change)) return '';
   var a = change >= limit ? -45 : change <= -limit ? 45 : 0;
@@ -106,10 +137,10 @@ function pijl(x, y, change, limit) {
 
 /* Weericonen, getekend rond (0,0) in een vak van ongeveer 120 x 110 */
 function zon(x, y, r) {
-  var s = '<circle class="ic" cx="' + x + '" cy="' + y + '" r="' + r + '"/>', i, a;
+  var s = '<circle class="ic zon zonvol" cx="' + x + '" cy="' + y + '" r="' + r + '"/>', i, a;
   for (i = 0; i < 12; i++) {
     a = i * Math.PI / 6;
-    s += '<path class="ic" d="M' + (x + Math.cos(a) * r * 1.4) + ' ' + (y + Math.sin(a) * r * 1.4) +
+    s += '<path class="ic zon" d="M' + (x + Math.cos(a) * r * 1.4) + ' ' + (y + Math.sin(a) * r * 1.4) +
       'L' + (x + Math.cos(a) * r * 1.8) + ' ' + (y + Math.sin(a) * r * 1.8) + '"/>';
   }
   return s;
@@ -117,7 +148,7 @@ function zon(x, y, r) {
 var WOLK = '<path class="ic cl" d="M-34 22a19 19 0 0 1 -3 -38a27 27 0 0 1 50 -9a22 22 0 0 1 24 47z"/>';
 function lijnen(n, d) {
   var s = '', i;
-  for (i = 0; i < n; i++) s += '<path class="ic" transform="translate(' + (-30 + i * 60 / (n - 1)) + ' 36)" d="' + d + '"/>';
+  for (i = 0; i < n; i++) s += '<path class="ic nat" transform="translate(' + (-30 + i * 60 / (n - 1)) + ' 36)" d="' + d + '"/>';
   return s;
 }
 var REGEN = 'M4 0L-6 20', MOT = 'M2 0L-2 8', VLOK = 'M0 0V16M-7 4L7 12M7 4L-7 12';
@@ -130,7 +161,7 @@ var ICOON = {
   regen: WOLK + lijnen(4, REGEN),
   buien: zon(18, -22, 17) + WOLK + lijnen(4, REGEN),
   sneeuw: WOLK + lijnen(3, VLOK),
-  onweer: WOLK + '<path class="ic" d="M6 28L-8 46H6L-4 62M-28 36L-36 54M34 36L26 54"/>'
+  onweer: WOLK + '<path class="ic zon" d="M6 28L-8 46H6L-4 62"/><path class="ic nat" d="M-28 36L-36 54M34 36L26 54"/>'
 };
 /* WMO-weercodes van Open-Meteo */
 function soort(c) {
@@ -152,7 +183,7 @@ function soort(c) {
 }
 function icoon(code, x, y, schaal) {
   var k = soort(code)[0];
-  return k ? '<g transform="translate(' + x + ' ' + y + ') scale(' + schaal + ')">' + ICOON[k] + '</g>' : '';
+  return k ? '<g class="' + k + '" transform="translate(' + x + ' ' + y + ') scale(' + schaal + ')">' + ICOON[k] + '</g>' : '';
 }
 
 function maan(nu, x, y, r) {
@@ -163,25 +194,28 @@ function maan(nu, x, y, r) {
   /* donker = het onverlichte deel; op het noordelijk halfrond is een wassende maan rechts verlicht */
   var d = 'M' + x + ' ' + (y - r) + 'A' + r + ' ' + r + ' 0 0 ' + (was ? 0 : 1) + ' ' + x + ' ' + (y + r) +
     'A' + rx + ' ' + r + ' 0 0 ' + (was === sikkel ? 0 : 1) + ' ' + x + ' ' + (y - r) + 'z';
-  return '<path class="on" d="' + d + '"/><circle class="ln" cx="' + x + '" cy="' + y + '" r="' + r + '"/>' +
+  return '<circle class="maanlicht" cx="' + x + '" cy="' + y + '" r="' + r + '"/><path class="maandonker" d="' + d + '"/>' +
     text(x, y + r + 28, namen[Math.round(f * 8) % 8], 'sub', 'middle');
 }
 
 function zonTijd(y, tijd, op) {
   var x = 1124;
-  return '<path class="ic" style="stroke-width:3" d="M' + (x - 28) + ' ' + (y + 38) + 'H' + (x + 28) +
+  return '<path class="ic zon" style="stroke-width:3" d="M' + (x - 28) + ' ' + (y + 38) + 'H' + (x + 28) +
     'M' + (x - 15) + ' ' + (y + 38) + 'a15 15 0 0 1 30 0M' + (x - 25) + ' ' + (y + 20) + 'l-5 -4M' + (x + 25) + ' ' + (y + 20) + 'l5 -4' +
     (op ? 'M' + x + ' ' + (y + 14) + 'V' + (y - 4) + 'm-6 6l6 -6l6 6' : 'M' + x + ' ' + (y - 4) + 'V' + (y + 14) + 'm-6 -6l6 6l6 -6') +
     '"/>' + seg(tijd || '--:--', 1080, y, 42, 'end');
 }
 
+function isNacht(uur) { return uur < zonOp || uur >= zonOnder; }
+
 function tekenKlok() {
   var nu = new Date(), uur = p2(nu.getHours()) + ':' + p2(nu.getMinutes());
+  document.documentElement.className = isNacht(uur) ? 'nacht' : '';
   document.getElementById('klok').innerHTML =
     maan(nu, 100, 92, 46) +
     text(206, 66, DAGEN[nu.getDay()].toUpperCase(), 'unit') +
     seg(nu.getDate(), 206, 88, 60) +
-    '<path class="ln" d="M' + (218 + segW(String(nu.getDate()), 60)) + ' 150l18 -64"/>' +
+    '<path class="schuin" d="M' + (218 + segW(String(nu.getDate()), 60)) + ' 150l18 -64"/>' +
     seg(nu.getMonth() + 1, 246 + segW(String(nu.getDate()), 60), 88, 60) +
     seg(uur, 610, 44, 124, 'middle') + seg(p2(nu.getSeconds()), 806, 124, 44);
 }
@@ -199,14 +233,18 @@ function tekenWeer() {
   var dagen = (fc.days || []).filter(function (dag) { return dag.time >= vandaag; });
   var d0 = dagen[0] || {};
 
+  if (d0.sunrise && d0.sunset) { zonOp = d0.sunrise.slice(11); zonOnder = d0.sunset.slice(11); }
   s += zonTijd(42, d0.sunrise && d0.sunrise.slice(11), true) + zonTijd(118, d0.sunset && d0.sunset.slice(11), false);
 
-  /* Binnen: Hue-sensoren, die meten geen luchtvochtigheid */
-  var een = meet('hue_temperature.first_floor'), bg = meet('hue_temperature.ground_floor'), twee = meet('hue_temperature.second_floor');
-  s += text(40, 234, 'BINNEN') + text(124, 234, '1e verdieping', 'sub');
-  s += temp(een.value, 220, 264, 120, 52) + text(234, 284, '°C', 'unit') + pijl(250, 312, een.change, 0.3);
-  s += text(350, 234, 'Begane grond', 'sub') + temp(bg.value, 424, 248, 54, 28) + text(432, 266, '°', 'unit') + pijl(486, 280, bg.change, 0.3);
-  s += text(350, 334, '2e verdieping', 'sub') + temp(twee.value, 424, 346, 54, 28) + text(432, 364, '°', 'unit') + pijl(486, 378, twee.change, 0.3);
+  /* Binnen: display in de woonkamer; valt dat weg, dan de Hue-sensor (die meet geen luchtvochtigheid) */
+  var ti = meet('woonkamer_temperatuur'), vi = meet('woonkamer_luchtvochtigheid'), kamer = 'Woonkamer';
+  if (!isNum(ti.value)) {
+    ti = meet('hue_temperature.first_floor');
+    if (isNum(ti.value)) kamer = '1e verdieping';
+  }
+  s += text(40, 234, 'BINNEN') + text(124, 234, kamer, 'sub') + text(364, 234, 'Luchtvochtigheid', 'sub');
+  s += temp(ti.value, 240, 264, 120, 52) + text(254, 284, '°C', 'unit') + pijl(270, 312, ti.change, 0.3);
+  s += seg(heel(vi.value), 530, 264, 120, 'end') + text(542, 284, '%', 'unit') + pijl(556, 312, vi.change, 2);
 
   /* Buiten: metingen uit InfluxDB, anders de actuele waarde van Open-Meteo */
   var tb = meet('temperature'), vocht = meet('humidity');
@@ -217,18 +255,18 @@ function tekenWeer() {
   /* Vandaag */
   s += text(44, 446, 'VERWACHTING VANDAAG') + icoon(d0.weather_code, 189, 556, 1.45) +
     text(189, 676, soort(d0.weather_code)[1], 'unit', 'middle');
-  s += text(76, 712, 'MAX') + seg(heel(d0.temperature_2m_max), 154, 722, 48, 'end') + text(159, 740, '°', 'unit');
-  s += text(236, 712, 'MIN') + seg(heel(d0.temperature_2m_min), 314, 722, 48, 'end') + text(319, 740, '°', 'unit');
+  s += text(76, 712, 'MAX') + kleur('warm', seg(heel(d0.temperature_2m_max), 154, 722, 48, 'end') + text(159, 740, '°', 'unit'));
+  s += text(236, 712, 'MIN') + kleur('koel', seg(heel(d0.temperature_2m_min), 314, 722, 48, 'end') + text(319, 740, '°', 'unit'));
 
   /* Tegels */
-  var druk = meet('pressure'), bft = meet('buienradar.windforce'), ri = meet('buienradar.winddirection').value, st = meet('buienradar.windgust').value;
-  var r1 = meet('buienradar.rainlasthour').value, r24 = meet('buienradar.rainlast24hour').value, uv = d0.uv_index_max;
+  var druk = meet('pressure'), bft = meet('buienradar.windforce'), ri = meet('buienradar.winddirection').value;
+  var r24 = meet('buienradar.rainlast24hour').value, uv = d0.uv_index_max;
   uv = isNum(uv) ? Math.round(uv) : null;
   s += tegel(0, 'LUCHTDRUK', heel(eerste(druk.value, cur.pressure_msl)), 'hPa', pijl(478, 525, druk.change, 1));
   s += tegel(1, 'UV MAX', heel(uv), uv === null ? '' : uv < 3 ? 'laag' : uv < 6 ? 'matig' : uv < 8 ? 'hoog' : uv < 11 ? 'zeer hoog' : 'extreem');
   s += tegel(2, 'VOELT ALS', heel(cur.apparent_temperature), '°C');
-  s += tegel(3, 'WIND', heel(bft.value), typeof ri === 'string' ? ri + (isNum(st) ? ', stoten ' + Math.round(st * 3.6) : '') : 'Bft');
-  s += tegel(4, 'REGEN 24 U', isNum(r24) ? r24.toFixed(1) : '--', isNum(r1) ? 'mm, uur ' + r1.toFixed(1).replace('.', ',') : 'mm');
+  s += tegel(3, 'WIND', heel(bft.value), typeof ri === 'string' ? ri : 'Bft');
+  s += tegel(4, 'REGEN 24 U', isNum(r24) ? r24.toFixed(1) : '--', 'mm');
 
   /* Komende vier dagen */
   for (i = 1; i <= 4; i++) {
@@ -236,8 +274,8 @@ function tekenWeer() {
     var x = 354 + 200.5 * (i - 0.5), wd = DAGEN[(nu.getDay() + i) % 7];
     s += text(x, 578, wd.toUpperCase(), 'lbl', 'middle') + icoon(d.weather_code, x, 636, 0.82);
     s += text(x, 713, isNum(d.precipitation_sum) ? d.precipitation_sum.toFixed(1).replace('.', ',') + ' mm' : '', 'sub', 'middle');
-    s += seg(heel(d.temperature_2m_max), x - 22, 734, 40, 'end') + text(x - 18, 750, '°', 'unit');
-    s += seg(heel(d.temperature_2m_min), x + 66, 742, 32, 'end') + text(x + 70, 758, '°', 'unit');
+    s += kleur('warm', seg(heel(d.temperature_2m_max), x - 22, 734, 40, 'end') + text(x - 18, 750, '°', 'unit'));
+    s += kleur('koel', seg(heel(d.temperature_2m_min), x + 66, 742, 32, 'end') + text(x + 70, 758, '°', 'unit'));
   }
 
   /* Alleen iets melden als er iets mis is */
@@ -258,6 +296,7 @@ function haalOp() {
     geprobeerd = true;
     if (Date.now() - laatsteOk > 900000) data = {};   /* oude waarden niet als actueel laten staan */
     tekenWeer();
+    tekenKlok();   /* meteen de juiste dag- of nachtstijl */
   };
   x.send();
 }

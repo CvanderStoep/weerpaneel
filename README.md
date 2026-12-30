@@ -4,11 +4,13 @@ Weerpaneel voor een liggende iPad. Leest alleen; schrijft niets naar InfluxDB of
 
 | Gegevens | Bron |
 |---|---|
-| Binnentemperatuur per verdieping | InfluxDB, Hue-sensoren (meten geen luchtvochtigheid) |
+| Temperatuur en luchtvochtigheid woonkamer | HomeWizard Energy Display, via de HomeWizard-cloud en Home Assistant naar InfluxDB (reserve: Hue-sensor 1e verdieping, alleen temperatuur) |
 | Buitentemperatuur, luchtvochtigheid, luchtdruk | InfluxDB, OpenWeatherMap Delfgauw (reserve: Open-Meteo) |
-| Wind (Bft, stoten in km/u), regen | InfluxDB, Buienradar |
+| Wind (Bft), regen afgelopen 24 uur | InfluxDB, Buienradar |
 | Verwachting, UV, gevoelstemperatuur, zon op/onder | Open-Meteo (gratis, geen sleutel) |
 | Maanstand, klok | berekend op de iPad |
+
+Kleuren: overdag licht, van zonsondergang tot zonsopkomst vanzelf donker.
 
 Pijlen: verandering in het afgelopen uur (luchtdruk: 3 uur).
 

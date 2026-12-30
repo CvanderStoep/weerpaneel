@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LAT, LON = 52.0067, 4.3556      # Delft, zoals in monitoring/config.cfg
 MAX_AGE = 15 * 60               # een oudere meting tonen we niet als actueel
+MAX_AGE_HA = 2 * 3600           # Home Assistant schrijft alleen bij een verandering
 log = logging.getLogger('weerpaneel')
 
 
@@ -92,6 +93,25 @@ data |> last() |> yield(name: "last")'''
     for key, item in result.items():
         if isinstance(item['value'], float) and isinstance(first.get(key), float):
             item['change'] = round(item['value'] - first[key], 2)
+    return {**result, **living_room(bucket)}
+
+
+def living_room(bucket):
+    """Woonkamer: HomeWizard Energy Display, via Home Assistant naar InfluxDB (alleen bij verandering)."""
+    rows = influx_rows(f'''from(bucket: "{bucket}") |> range(start: -4h)
+        |> filter(fn: (r) => (r._measurement == "°C" or r._measurement == "%") and r._field == "value"
+            and (r.entity_id == "woonkamer_temperatuur" or r.entity_id == "woonkamer_luchtvochtigheid"))''')
+    now, series = datetime.now(timezone.utc), {}
+    for row in rows:
+        when = datetime.fromisoformat(row['_time'][:19]).replace(tzinfo=timezone.utc)
+        series.setdefault(row['entity_id'], []).append(((now - when).total_seconds(), float(row['_value'])))
+    result = {}
+    for entity, points in series.items():
+        points.sort(reverse=True)       # oudste eerst
+        age, value = points[-1]
+        if age <= MAX_AGE_HA:
+            before = [v for a, v in points if a >= 3600]
+            result[entity] = {'value': value, 'change': round(value - (before[-1] if before else points[0][1]), 2)}
     return result
 
 
