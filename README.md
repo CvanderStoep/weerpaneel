@@ -8,14 +8,9 @@ Weerpaneel voor een liggende iPad. Leest alleen; schrijft niets naar InfluxDB of
 | Buitentemperatuur, luchtvochtigheid, luchtdruk | InfluxDB, OpenWeatherMap Delfgauw (reserve: Open-Meteo) |
 | Wind (Bft), regen afgelopen 24 uur | InfluxDB, Buienradar |
 | Verwachting, UV, gevoelstemperatuur, zon op/onder | Open-Meteo (gratis, geen sleutel) |
-| Lampen aan of uit (voor het zwarte scherm) | InfluxDB, Hue, elke minuut |
 | Maanstand, klok | berekend op de iPad |
 
 Kleuren: overdag licht, van zonsondergang tot zonsopkomst vanzelf donker.
-
-Zwart scherm: tussen zonsondergang en zonsopkomst wordt het paneel zwart zodra alle lampen uit zijn, en weer zichtbaar
-als er een lamp aangaat (vertraging: ruim een minuut). Aanraken toont het paneel twee minuten. Welke lampen niet meetellen
-staat in `LAMPEN_NEGEREN` in `server.py`. Is de stand onbekend, dan blijft het paneel zichtbaar.
 
 Pijlen: verandering in het afgelopen uur (luchtdruk: 3 uur).
 

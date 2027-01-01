@@ -1,5 +1,4 @@
-"""Weerpaneel voor de iPad: geeft de pagina, de weerdata (/api/weer) en of er een lamp brandt (/api/lampen).
-Leest alleen, schrijft niets.
+"""Weerpaneel voor de iPad: geeft de pagina en de weerdata (/api/weer). Leest alleen, schrijft niets.
 
 Gemeten waarden komen uit InfluxDB op de Pi, de verwachting van Open-Meteo (gratis, zonder sleutel).
 Alleen standaard-Python. Omgevingsvariabelen (anders uit ENV_FILE, standaard ../monitoring/.env):
@@ -22,9 +21,6 @@ HERE = Path(__file__).resolve().parent
 LAT, LON = 52.0067, 4.3556      # Delft, zoals in monitoring/config.cfg
 MAX_AGE = 15 * 60               # een oudere meting tonen we niet als actueel
 MAX_AGE_HA = 2 * 3600           # Home Assistant schrijft alleen bij een verandering
-# Lampen die niet meetellen voor het zwarte scherm: buiten, op een bewegingssensor (trapkast),
-# of (tijdelijk) zonder stroom, dan klopt de stand niet
-LAMPEN_NEGEREN = {'Buitenlamp voordeur', 'Lamp Trapkast', 'Lamp Piano', 'Lamp Achterdeur'}
 log = logging.getLogger('weerpaneel')
 
 
@@ -119,15 +115,6 @@ def living_room(bucket):
     return result
 
 
-def lamps():
-    """Brandt er binnen een lamp? None als er geen recente stand is (de monitoring schrijft elke minuut)."""
-    bucket = env('INFLUXDB_BUCKET', 'DOCKER_INFLUXDB_INIT_BUCKET')
-    rows = influx_rows(f'''from(bucket: "{bucket}") |> range(start: -5m)
-        |> filter(fn: (r) => r._measurement == "hue_lights" and r._field == "on") |> last()''')
-    states = [float(row['_value']) > 0 for row in rows if row['light'].strip() not in LAMPEN_NEGEREN]
-    return any(states) if states else None
-
-
 def forecast():
     url = (f'https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}'
            '&timezone=Europe%2FAmsterdam&forecast_days=6'
@@ -152,7 +139,7 @@ class Cached:
     def get(self):
         with self.lock:
             now = time.time()
-            if now - self.fetched >= self.ttl and now - self.tried >= min(self.ttl, 60):
+            if now - self.fetched >= self.ttl and now - self.tried >= 60:
                 self.tried = now
                 try:
                     self.value, self.fetched = self.fetch(), now
@@ -162,7 +149,6 @@ class Cached:
 
 
 MEASURED = Cached(measurements, ttl=60, max_age=MAX_AGE)
-LAMPS = Cached(lamps, ttl=10, max_age=5 * 60)
 FORECAST = Cached(forecast, ttl=15 * 60, max_age=6 * 3600)
 
 
@@ -174,8 +160,6 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/weer':
             data = {'measured': MEASURED.get(), 'forecast': FORECAST.get()}
             self.reply('application/json', json.dumps(data).encode())
-        elif path == '/api/lampen':
-            self.reply('application/json', json.dumps({'aan': LAMPS.get()}).encode())
         else:
             self.send_error(404)
 

@@ -27,9 +27,6 @@ html.nacht { --bg: #18232e; --inkt: #e4e9ec; --zacht: #9badb9; --lijn: #3a4b5a; 
 .nacht .sneeuw { --wolk: #566a86; }
 .nacht .onweer { --wolk: #454766; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
-/* 's Nachts met alle lampen uit: helemaal zwart */
-html.zwart, html.zwart body { background: #000; }
-html.zwart svg { visibility: hidden; }
 svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; -webkit-user-select: none; user-select: none; }
 text { font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; font-weight: 600; fill: var(--inkt); }
 .lbl { font-size: 17px; letter-spacing: 1px; }
@@ -71,7 +68,6 @@ var DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag',
 var SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc',
            '7': 'abc', '8': 'abcdefg', '9': 'abcdfg'};
 var data = null, laatsteOk = 0, geprobeerd = false;
-var lampenUit = false, lampenOk = 0, wakkerTot = 0;   /* voor het zwarte scherm */
 var zonOp = '08:00', zonOnder = '20:00';   /* tot de echte tijden binnen zijn */
 
 function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -212,15 +208,9 @@ function zonTijd(y, tijd, op) {
 
 function isNacht(uur) { return uur < zonOp || uur >= zonOnder; }
 
-/* Zwart: 's nachts, alle lampen uit en niet net aangeraakt. Is de stand van de lampen onbekend, dan niet. */
-function isZwart(uur) {
-  var t = Date.now();
-  return isNacht(uur) && lampenUit && t - lampenOk < 300000 && t > wakkerTot;
-}
-
 function tekenKlok() {
   var nu = new Date(), uur = p2(nu.getHours()) + ':' + p2(nu.getMinutes());
-  document.documentElement.className = isNacht(uur) ? (isZwart(uur) ? 'nacht zwart' : 'nacht') : '';
+  document.documentElement.className = isNacht(uur) ? 'nacht' : '';
   document.getElementById('klok').innerHTML =
     maan(nu, 100, 92, 46) +
     text(206, 66, DAGEN[nu.getDay()].toUpperCase(), 'unit') +
@@ -311,25 +301,10 @@ function haalOp() {
   x.send();
 }
 
-function haalLampen() {
-  var x = new XMLHttpRequest();
-  x.open('GET', '/api/lampen');
-  x.timeout = 10000;
-  x.onload = function () {
-    if (x.status === 200) { lampenUit = JSON.parse(x.responseText).aan === false; lampenOk = Date.now(); tekenKlok(); }
-  };
-  x.send();
-}
-/* Aanraken: het paneel twee minuten laten zien */
-function wakker() { wakkerTot = Date.now() + 120000; tekenKlok(); }
-
-tekenKlok(); tekenWeer(); haalOp(); haalLampen();
+tekenKlok(); tekenWeer(); haalOp();
 setInterval(tekenKlok, 1000);
 setInterval(haalOp, 60000);
-setInterval(haalLampen, 15000);
-document.addEventListener('touchstart', wakker);
-document.addEventListener('click', wakker);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { haalOp(); haalLampen(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) haalOp(); });
 </script>
 </body>
 </html>
